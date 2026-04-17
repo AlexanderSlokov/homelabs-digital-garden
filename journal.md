@@ -27,7 +27,7 @@ Trước tiên, bạn cần cài đặt KVM, libvirt và `mkisofs` (cần thiế
 
 ```bash
 sudo apt update
-sudo apt install -y qemu-kvm libvirt-daemon-system libvirt-clients bridge-utils genisoimage
+sudo apt install -y qemu-kvm libvirt-daemon-system libvirt-clients bridge-utils genisoimage virt-manager
 ```
 
 *Lưu ý: AppArmor của Ubuntu đôi khi chặn libvirt truy cập vào các thư mục state của Terraform. Nếu bạn gặp lỗi "Permission denied" khi chạy `terraform apply`, bạn có thể cần tạm thời chuyển profile AppArmor của libvirt sang chế độ complain: `sudo aa-complain /usr/sbin/libvirtd`.*
@@ -55,8 +55,10 @@ Sau khi chạy xong đống trên, đại ca không cần phải xóa gì cả (
 
 Vã lại lệnh này:
 
-Bash
+```Bash
 terraform apply -auto-approve
+```
+
 Lần này đảm bảo 3 con k3s-node sẽ boot lên trơn tru. Lên đèn xanh thì báo tôi để mình triển tiếp cái script bootstrap K3s nhé! 🚀
 
 Copy nguyên cụm lệnh `virsh` này dán vào terminal để khởi tạo và bật pool `default` (nó sẽ mặc định lưu file tại `/var/lib/libvirt/images`):
@@ -262,4 +264,62 @@ Khi quá trình này hoàn tất, Terraform sẽ in ra một mảng gồm 3 đ�
 
 Chúng ta có thể xử lý việc bootstrap K3s thông qua provisioner `null_resource` của Terraform, hoặc dùng một công cụ nhanh gọn như `k3sup` để kết nối cluster lại với nhau qua SSH bằng các IP mà Terraform vừa tạo. Khi K3s đã lên, chúng ta sẽ chuyển sang dùng các provider `helm` và `kubernetes` của Terraform để deploy Longhorn, CloudNativePG và Wiki.js trực tiếp từ Terraform state.
 
-Bạn cứ tiến hành spin up các node OpenSUSE đi nhé. Hãy xác nhận xem bạn có thể SSH vào chúng bằng user `opensuse` được chưa, và cho tôi biết khi nào bạn sẵn sàng để viết code triển khai cluster K3s và Helm.
+---
+
+Quay xe sang hệ "thực dụng" như này là cực kỳ hợp lý cho cấu hình 16GB RAM đại ca ạ! Chạy **K3s Vanilla (SQLite)** sẽ nhẹ hơn rất nhiều so với việc duy trì quorum cho etcd trên 3 node. 
+
+Để "hợp nhất" Terraform với `k3sup` thành một quy trình IaC thực thụ, chúng ta sẽ dùng **`null_resource`** và **`local-exec`**. Cách này giúp đại ca chỉ cần gõ đúng một lệnh `terraform apply`, ngồi uống trà và xem cả cụm K8s tự mọc lên.
+
+
+
+### 1. Cấu hình Terraform để gọi `k3sup`
+
+Đại ca thêm đoạn code này vào cuối file `main.tf`. Nó sẽ đợi các VM lên xong, có IP rồi mới bắt đầu "bắn" K3s qua.
+
+```hcl
+# Resource này dùng để thực thi lệnh local sau khi VM đã sẵn sàng
+resource "null_resource" "k3s_bootstrap" {
+  # Đợi 3 node VM tạo xong mới chạy
+  depends_on = [libvirt_domain.k3s_nodes]
+
+  # 1. Cài đặt K3s Server lên Node 0
+  provisioner "local-exec" {
+    command = <<EOT
+      k3sup install \
+        --ip ${libvirt_domain.k3s_nodes[0].network_interface[0].addresses[0]} \
+        --user opensuse \
+        --ssh-key ~/.ssh/ed25519_suse_inanutshell \
+        --k3s-extra-args "--disable servicelb --disable traefik" \
+        --local-path kubeconfig
+    EOT
+  }
+
+  # 2. Join Node 1 làm Agent
+  provisioner "local-exec" {
+    command = <<EOT
+      k3sup join \
+        --ip ${libvirt_domain.k3s_nodes[1].network_interface[0].addresses[0]} \
+        --server-ip ${libvirt_domain.k3s_nodes[0].network_interface[0].addresses[0]} \
+        --user opensuse \
+        --ssh-key ~/.ssh/ed25519_suse_inanutshell
+    EOT
+  }
+
+  # 3. Join Node 2 làm Agent
+  provisioner "local-exec" {
+    command = <<EOT
+      k3sup join \
+        --ip ${libvirt_domain.k3s_nodes[2].network_interface[0].addresses[0]} \
+        --server-ip ${libvirt_domain.k3s_nodes[0].network_interface[0].addresses[0]} \
+        --user opensuse \
+        --ssh-key ~/.ssh/ed25519_suse_inanutshell
+    EOT
+  }
+}
+```
+
+### 2. Tại sao lại chơi bài này?
+
+* **SQLite nhẹ gánh:** Thay vì 3 con cùng chạy etcd ngốn RAM, giờ chỉ còn Node 0 giữ DB. Node 1 và 2 chỉ lo chạy app.
+* **Infrastructure as Code (End-to-End):** Toàn bộ từ lúc tạo file ổ cứng, spin-up VM đến khi có cụm K8s sẵn sàng đều nằm trong 1 file `.tf`.
+* **Dễ dọn dẹp:** Khi nào chán, đại ca gõ `terraform destroy`, nó sẽ quét sạch cả VM lẫn cluster, trả lại RAM cho máy host Ubuntu chỉ trong 30 giây.
