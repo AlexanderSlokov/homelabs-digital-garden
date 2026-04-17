@@ -32,6 +32,33 @@ sudo apt install -y qemu-kvm libvirt-daemon-system libvirt-clients bridge-utils 
 
 *Lưu ý: AppArmor của Ubuntu đôi khi chặn libvirt truy cập vào các thư mục state của Terraform. Nếu bạn gặp lỗi "Permission denied" khi chạy `terraform apply`, bạn có thể cần tạm thời chuyển profile AppArmor của libvirt sang chế độ complain: `sudo aa-complain /usr/sbin/libvirtd`.*
 
+Vấn đề nằm ở chỗ: AppArmor (hệ thống bảo mật lõi của Ubuntu) đang chặn không cho tiến trình QEMU (thằng đứng sau chạy VM) đọc cái file base image (opensuse-base.qcow2) mà Terraform vừa tải về. Nó sinh ra file thì được, nhưng lúc boot VM lên đọc file thì bị vả "Permission denied".
+
+Với tinh thần "Let's go, f**k it!" để học cho nhanh, chúng ta sẽ tắt cái lớp bảo mật rườm rà này của QEMU đi (chỉ dùng cho lab nội bộ nhé, production thì phải ngồi config AppArmor rule mòn cả tay).
+
+Đại ca copy chạy nguyên cục lệnh này để cấu hình lại qemu.conf và khởi động lại dịch vụ:
+
+```Bash
+# Tắt security driver (AppArmor/SELinux) của QEMU
+echo 'security_driver = "none"' | sudo tee -a /etc/libvirt/qemu.conf
+
+# Ép QEMU chạy dưới quyền root thay vì libvirt-qemu để dẹp bỏ mọi rào cản phân quyền file cục bộ
+echo 'user = "root"' | sudo tee -a /etc/libvirt/qemu.conf
+echo 'group = "root"' | sudo tee -a /etc/libvirt/qemu.conf
+
+# Restart lại libvirt để nhận cấu hình mới
+sudo systemctl restart libvirtd
+sudo systemctl restart libvirt-guest.service
+```
+
+Sau khi chạy xong đống trên, đại ca không cần phải xóa gì cả (Terraform rất thông minh, nó biết mấy cái ổ cứng ảo đã tạo rồi nên sẽ không tạo lại nữa, nó chỉ tạo tiếp mấy con VM đang bị lỗi thôi).
+
+Vã lại lệnh này:
+
+Bash
+terraform apply -auto-approve
+Lần này đảm bảo 3 con k3s-node sẽ boot lên trơn tru. Lên đèn xanh thì báo tôi để mình triển tiếp cái script bootstrap K3s nhé! 🚀
+
 Copy nguyên cụm lệnh `virsh` này dán vào terminal để khởi tạo và bật pool `default` (nó sẽ mặc định lưu file tại `/var/lib/libvirt/images`):
 
 ```bash
