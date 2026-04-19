@@ -9,6 +9,9 @@ all: cluster
 brew_install:
 	@echo "=> Installing administrator tools using Homebrew..."
 	brew install k9s kubectl helm node@22
+	echo 'export PATH="/home/linuxbrew/.linuxbrew/opt/node@22/bin:$PATH"' >> ~/.bashrc
+	source ~/.bashrc
+	node --version
 
 k9s:
 	KUBECONFIG=$(PWD)/kubeconfig k9s
