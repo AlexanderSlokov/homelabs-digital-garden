@@ -41,10 +41,17 @@ Gồm `Deployment`, `Service`, và `Ingress`.
 - Thêm `make deploy-infra` để dựng hạ tầng mạng thép.
 - Thêm `make deploy-worldmonitor` để thả cái dashboard ngầu lòi này vào K8s.
 
-## Open Questions
+## The Pivot: Self-Hosting from Source
 
-1. **Docker Image:** Nếu World Monitor chưa xuất bản sẵn Docker Image trên DockerHub/GHCR, bạn có đồng ý cấu hình thêm một bước để K8s tự động tải mã nguồn này về và Build trực tiếp ở một Node không?
-2. **IP Cổng:** Bạn chốt dải IP `192.168.122.240 - 192.168.122.250` cho MetalLB chứ?
+> [!WARNING]
+> Hình ảnh (Docker Image) gốc tại `ghcr.io/koala73/worldmonitor` hiện tại đang bị đặt ở quyền riêng tư (Private) nên Cụm K3s của chúng ta bị lỗi 403 Forbidden khi cố kéo nó về.
+
+Để vượt qua rào cản này, chúng ta sẽ chuyển sang "Plan B":
+1. Bạn sẽ Fork The Project: Phân nhánh kho lưu trữ `koala73/worldmonitor` về Github của bạn.
+2. Build Image Của Riêng Bạn: Tự động hoá việc đúc Docker Image (thông qua Github Actions) và đẩy lên thư viện public của bạn, hoàn toàn miễn phí.
+3. Vận dụng Helm Chart: Viết và khai báo thẳng tên ảnh mới của bạn vào K8S thay vì dùng bản của tác giả.
+
+Khi bạn đúc xong viên đạn (Docker Image) đầu tiên, chúng ta sẽ bắn (Deploy) nó lên cụm K3S của bạn!
 
 ## Verification Plan
 1. Cài đặt toàn bộ manifests qua các lệnh Make.
