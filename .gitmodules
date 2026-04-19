@@ -1,3 +1,7 @@
 [submodule "k3s-ansible"]
 	path = k3s-ansible
 	url = https://github.com/k3s-io/k3s-ansible.git
+[submodule "workloads/worldmonitor/worldmonitor-app"]
+	path = workloads/worldmonitor/worldmonitor-app
+	url = https://github.com/AlexanderSlokov/worldmonitor.git
+	branch = feat/k8s-helmchart
