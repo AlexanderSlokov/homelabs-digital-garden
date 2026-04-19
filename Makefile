@@ -117,21 +117,20 @@ deploy-worldmonitor:
 		--set ingress.hosts[0].paths[0].pathType=Prefix \
 		--set env.AISSTREAM_API_KEY=$${AISSTREAM_API_KEY}
 
-# Sau khi deploy xong, ta cần seed dữ liệu vào Redis
-# (BẮT BUỘC sau lần deploy đầu, và sau mỗi lần pod Redis restart)
+# Seed dữ liệu vào Redis (BẮT BUỘC sau lần deploy đầu, và sau mỗi lần pod Redis restart)
 # Yêu cầu: Node.js 22+ đã cài trên máy host
-# Kịch bản: port-forward redis-rest → chạy run-seeders.sh → tắt port-forward
+# Cải tiến: Dùng NodePort để có kết nối ổn định khi tải nặng, thay cho port-forward hay đứt
 seed-worldmonitor:
-	@echo "=> Starting port-forward to worldmonitor-redis-rest..."
-	KUBECONFIG=$(PWD)/kubeconfig kubectl port-forward \
-		-n worldmonitor svc/worldmonitor-redis-rest 8079:80 &
-	@echo "=> Waiting for port-forward to be ready..."
-	@sleep 3
-	@echo "=> Running seed scripts..."
+	@echo "=> Exposing redis-rest securely via NodePort to prevent connection resets..."
+	@KUBECONFIG=$(PWD)/kubeconfig kubectl patch svc worldmonitor-redis-rest -n worldmonitor -p '{"spec": {"type": "NodePort"}}'
+	@sleep 2
+	@NODE_PORT=$$(KUBECONFIG=$(PWD)/kubeconfig kubectl get svc worldmonitor-redis-rest -n worldmonitor -o jsonpath='{.spec.ports[0].nodePort}'); \
+	NODE_IP=$$(KUBECONFIG=$(PWD)/kubeconfig kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}'); \
+	echo "=> Running seed scripts directly against node IP: $$NODE_IP:$$NODE_PORT..."; \
 	cd workloads/worldmonitor/worldmonitor-app && \
-	UPSTASH_REDIS_REST_URL=http://localhost:8079 \
+	UPSTASH_REDIS_REST_URL=http://$$NODE_IP:$$NODE_PORT \
 	UPSTASH_REDIS_REST_TOKEN=wm-local-token \
 	./scripts/run-seeders.sh
-	@echo "=> Seed complete. Killing port-forward..."
-	@pkill -f 'kubectl port-forward.*worldmonitor-redis-rest' 2>/dev/null || true
+	@echo "=> Seed complete. Reverting redis-rest service to ClusterIP..."
+	@KUBECONFIG=$(PWD)/kubeconfig kubectl patch svc worldmonitor-redis-rest -n worldmonitor --type='json' -p='[{"op": "replace", "path": "/spec/type", "value": "ClusterIP"}, {"op": "remove", "path": "/spec/ports/0/nodePort"}]' 2>/dev/null || true
 	@echo "=> Done! Reload http://monitor.suse.local to see data."
