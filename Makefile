@@ -45,7 +45,17 @@ deploy-infra:
 
 # Dựng World Monitor
 deploy-worldmonitor:
-	@echo "=> Deploying World Monitor Stack..."
-	export KUBECONFIG=$(PWD)/kubeconfig && \
-	kubectl apply -f workloads/worldmonitor/01-redis.yaml && \
-	kubectl apply -f workloads/worldmonitor/02-app.yaml
+	@echo "=> Deploying World Monitor Stack via Helm..."
+	export KUBECONFIG=$$(pwd)/kubeconfig && \
+	helm upgrade --install worldmonitor workloads/worldmonitor/worldmonitor-app/deploy/helm/worldmonitor \
+		--namespace worldmonitor --create-namespace \
+		--set worldmonitor.image.repository=thanhzeus2016/worldmonitor \
+		--set worldmonitor.image.tag=latest \
+		--set aisRelay.image.repository=thanhzeus2016/worldmonitor-ais-relay \
+		--set aisRelay.image.tag=latest \
+		--set redisRest.image.repository=thanhzeus2016/worldmonitor-redis-rest \
+		--set redisRest.image.tag=latest \
+		--set ingress.enabled=true \
+		--set ingress.hosts[0].host=monitor.suse.local \
+		--set ingress.hosts[0].paths[0].path=/ \
+		--set ingress.hosts[0].paths[0].pathType=Prefix
