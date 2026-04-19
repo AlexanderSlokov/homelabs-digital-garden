@@ -39,7 +39,7 @@ terraform.rc
 # Ignore plan files
 *.tfplan
 *.tfplan.*
-
+tfplan
 # Ansible and Kubernetes files
 inventory.yml
 kubeconfig
