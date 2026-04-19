@@ -11,6 +11,10 @@ infra:
 	terraform apply -auto-approve
 
 config:
+	@echo "=> Waiting for VMs to become reachable via SSH..."
+	cd k3s-ansible && ansible all -i ../inventory.yml -m wait_for_connection -a "timeout=300"
+	@echo "=> Waiting for cloud-init to finish its initial setup (zypper installations)..."
+	cd k3s-ansible && ansible all -i ../inventory.yml -m raw -a "cloud-init status --wait" -b
 	@echo "=> Configuring k3s using Ansible..."
 	cd k3s-ansible && ansible-playbook -i ../inventory.yml playbooks/site.yml
 
