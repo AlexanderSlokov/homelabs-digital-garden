@@ -43,18 +43,21 @@ Gồm `Deployment`, `Service`, và `Ingress`.
 
 ## The Pivot: Self-Hosting from Source
 
-> [!WARNING]
-> Hình ảnh (Docker Image) gốc tại `ghcr.io/koala73/worldmonitor` hiện tại đang bị đặt ở quyền riêng tư (Private) nên Cụm K3s của chúng ta bị lỗi 403 Forbidden khi cố kéo nó về.
+Hình ảnh (Docker Image) gốc tại `ghcr.io/koala73/worldmonitor` hiện tại đang bị đặt ở quyền riêng tư (Private) nên Cụm K3s của chúng ta bị lỗi 403 Forbidden khi cố kéo nó về.
 
 Để vượt qua rào cản này, chúng ta sẽ chuyển sang "Plan B":
 1. Bạn sẽ Fork The Project: Phân nhánh kho lưu trữ `koala73/worldmonitor` về Github của bạn.
 2. Build Image Của Riêng Bạn: Tự động hoá việc đúc Docker Image (thông qua Github Actions) và đẩy lên thư viện public của bạn, hoàn toàn miễn phí.
 3. Vận dụng Helm Chart: Viết và khai báo thẳng tên ảnh mới của bạn vào K8S thay vì dùng bản của tác giả.
 
-Khi bạn đúc xong viên đạn (Docker Image) đầu tiên, chúng ta sẽ bắn (Deploy) nó lên cụm K3S của bạn!
-
 ## Verification Plan
-1. Cài đặt toàn bộ manifests qua các lệnh Make.
-2. Kiểm tra `k9s` xem Ingress đã nhận IP `192.168.122.240` chưa.
-3. Chỉnh sửa file `/etc/hosts` trên máy tính thật của bạn (thêm `192.168.122.240 monitor.suse.local`).
+1. Cài đặt manifests của hạ tầng qua lệnh `make deploy-infra`.
+2. Deploy World Monitor qua lệnh `make deploy-worldmonitor`.
+3. Kiểm tra `k9s` xem Ingress đã nhận IP `192.168.122.240` chưa.
+4. Chỉnh sửa file `/etc/hosts` trên máy tính thật của bạn (thêm `192.168.122.240 monitor.suse.local`) bằng lệnh:
+
+```bash
+echo '192.168.122.240 monitor.suse.local' | sudo tee -a /etc/hosts
+```
+
 4. Truy cập `http://monitor.suse.local` và thưởng thức chảo lửa bản đồ 3D!

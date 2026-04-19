@@ -1,24 +1,9 @@
-.PHONY: all cluster infra config destroy clean stop start reboot deploy-infra deploy-worldmonitor
+.PHONY: all cluster infra config destroy clean stop start reboot deploy-infra deploy-worldmonitor seed-worldmonitor
 # Helm, kubectl, k9s are installed via homebrew
 export PATH := /home/linuxbrew/.linuxbrew/bin:$(PATH)
 
 all: cluster
 
-# Dựng hạ tầng ảo hóa qua Terraform rồi mới gọi Ansible cấu hình k3s
-cluster: infra config
-
-infra:
-	@echo "=> Provisioning VMs using Terraform..."
-	terraform init
-	terraform apply -auto-approve
-
-config:
-	@echo "=> Waiting for VMs to become reachable via SSH..."
-	cd k3s-ansible && ansible all -i ../inventory.yml -m wait_for_connection -a "timeout=300"
-	@echo "=> Waiting for cloud-init to finish its initial setup (zypper installations)..."
-	cd k3s-ansible && ansible all -i ../inventory.yml -m raw -a "cloud-init status --wait" -b
-	@echo "=> Configuring k3s using Ansible..."
-	cd k3s-ansible && ansible-playbook -i ../inventory.yml playbooks/site.yml
 
 # Install k9s (with homebrew preferable)
 brew_install:
@@ -73,20 +58,43 @@ destroy:
 	terraform destroy -auto-approve
 	rm -f inventory.yml kubeconfig
 
+infra:
+	@echo "=> Provisioning VMs using Terraform..."
+	terraform init
+	terraform apply -auto-approve
+
+config:
+	@echo "=> Waiting for VMs to become reachable via SSH..."
+	cd k3s-ansible && ansible all -i ../inventory.yml -m wait_for_connection -a "timeout=300"
+	@echo "=> Waiting for cloud-init to finish its initial setup (zypper installations)..."
+	cd k3s-ansible && ansible all -i ../inventory.yml -m raw -a "cloud-init status --wait" -b
+	@echo "=> Configuring k3s using Ansible..."
+	cd k3s-ansible && ansible-playbook -i ../inventory.yml playbooks/site.yml
+
+# Dựng hạ tầng ảo hóa qua Terraform rồi mới gọi Ansible cấu hình k3s
+cluster: infra config
+
 # Dựng MetalLB + Ingress Nginx
 # Note: Chúng ta cần tách việc deploy MetalLB ra khỏi việc deploy NGINX-ingress
 # Vì MetalLB cần thời gian để nhận diện các node và cấp IP
-deploy-infra:
-	@echo "=> Deploying MetalLB and Ingress-Nginx..."
+deploy-metalLB:
+	@echo "=> Deploying MetalLB..."
 	export KUBECONFIG=$(PWD)/kubeconfig && \
 	kubectl apply -f workloads/infra/01-metallb-native.yaml && \
 	sleep 60 && \
-	kubectl apply -f workloads/infra/02-metallb-config.yaml && \
+	kubectl apply -f workloads/infra/02-metallb-config.yaml
+
+# Sau khi chắc chắn MetalLB đã config thành công,
+# Ta mới deploy NGINX Ingress
+deploy-ingress-nginx:
+	@echo "=> Deploying NGINX Ingress..."
+	export KUBECONFIG=$(PWD)/kubeconfig && \
 	kubectl apply -f workloads/infra/03-ingress-nginx.yaml
 
 # Dựng World Monitor
 # Đọc secrets từ file .env (AISSTREAM_API_KEY, v.v.) nằm trong repo này.
 # Tạo file .env từ .env.example: cp .env.example .env && vi .env
+# Điền đầy đủ các key để có trải nghiệm tốt nhất
 deploy-worldmonitor:
 	@test -f .env || (echo "ERROR: .env file not found. Create one: cp .env.example .env" && exit 1)
 	@echo "=> Deploying World Monitor Stack via Helm..."
@@ -105,3 +113,22 @@ deploy-worldmonitor:
 		--set ingress.hosts[0].paths[0].path=/ \
 		--set ingress.hosts[0].paths[0].pathType=Prefix \
 		--set env.AISSTREAM_API_KEY=$${AISSTREAM_API_KEY}
+
+# Sau khi deploy xong, ta cần seed dữ liệu vào Redis
+# (BẮT BUỘC sau lần deploy đầu, và sau mỗi lần pod Redis restart)
+# Yêu cầu: Node.js 22+ đã cài trên máy host
+# Kịch bản: port-forward redis-rest → chạy run-seeders.sh → tắt port-forward
+seed-worldmonitor:
+	@echo "=> Starting port-forward to worldmonitor-redis-rest..."
+	KUBECONFIG=$(PWD)/kubeconfig kubectl port-forward \
+		-n worldmonitor svc/worldmonitor-redis-rest 8079:80 &
+	@echo "=> Waiting for port-forward to be ready..."
+	@sleep 3
+	@echo "=> Running seed scripts..."
+	cd workloads/worldmonitor/worldmonitor-app && \
+	UPSTASH_REDIS_REST_URL=http://localhost:8079 \
+	UPSTASH_REDIS_REST_TOKEN=wm-local-token \
+	./scripts/run-seeders.sh
+	@echo "=> Seed complete. Killing port-forward..."
+	@pkill -f 'kubectl port-forward.*worldmonitor-redis-rest' 2>/dev/null || true
+	@echo "=> Done! Reload http://monitor.suse.local to see data."
