@@ -18,6 +18,15 @@ config:
 	@echo "=> Configuring k3s using Ansible..."
 	cd k3s-ansible && ansible-playbook -i ../inventory.yml playbooks/site.yml
 
+# Install k9s with homebrew (preferable)
+brew_install_k9s:
+	@echo "=> Installing k9s using Homebrew..."
+	brew install k9s
+
+k9s:
+	export KUBECONFIG=$PWD/kubeconfig
+	k9s
+
 # Tháo dỡ toàn bộ
 destroy:
 	@echo "=> Wiping cluster..."
