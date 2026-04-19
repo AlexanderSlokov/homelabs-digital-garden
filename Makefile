@@ -5,10 +5,10 @@ export PATH := /home/linuxbrew/.linuxbrew/bin:$(PATH)
 all: cluster
 
 
-# Install k9s (with homebrew preferable)
+# Install tools (with homebrew preferable)
 brew_install:
 	@echo "=> Installing administrator tools using Homebrew..."
-	brew install k9s kubectl helm
+	brew install k9s kubectl helm node@22
 
 k9s:
 	KUBECONFIG=$(PWD)/kubeconfig k9s
