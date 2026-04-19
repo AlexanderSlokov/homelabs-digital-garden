@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worldmonitor
+  namespace: worldmonitor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worldmonitor
+  template:
+    metadata:
+      labels:
+        app: worldmonitor
+    spec:
+      containers:
+      - name: worldmonitor
+        image: ghcr.io/koala73/worldmonitor:latest
+        env:
+        - name: REDIS_URL
+          value: redis://redis:6379
+        ports:
+        - containerPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: worldmonitor
+  namespace: worldmonitor
+spec:
+  ports:
+  - port: 80
+    targetPort: 3000
+  selector:
+    app: worldmonitor
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: worldmonitor
+  namespace: worldmonitor
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: monitor.suse.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: worldmonitor
+            port:
+              number: 80
