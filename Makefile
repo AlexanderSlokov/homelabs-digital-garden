@@ -24,8 +24,7 @@ brew_install_k9s:
 	brew install k9s
 
 k9s:
-	export KUBECONFIG=$PWD/kubeconfig
-	k9s
+	KUBECONFIG=$(PWD)/kubeconfig k9s
 
 # Tháo dỡ toàn bộ
 destroy:
