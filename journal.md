@@ -27,7 +27,7 @@ Trước tiên, bạn cần cài đặt KVM, libvirt và `mkisofs` (cần thiế
 
 ```bash
 sudo apt update
-sudo apt install -y qemu-kvm libvirt-daemon-system libvirt-clients bridge-utils genisoimage virt-manager
+sudo apt install -y qemu-kvm libvirt-daemon-system libvirt-clients bridge-utils genisoimage virt-manager ansible
 ```
 
 *Lưu ý: AppArmor của Ubuntu đôi khi chặn libvirt truy cập vào các thư mục state của Terraform. Nếu bạn gặp lỗi "Permission denied" khi chạy `terraform apply`, bạn có thể cần tạm thời chuyển profile AppArmor của libvirt sang chế độ complain: `sudo aa-complain /usr/sbin/libvirtd`.*

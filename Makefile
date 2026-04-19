@@ -12,7 +12,7 @@ infra:
 
 config:
 	@echo "=> Configuring k3s using Ansible..."
-	ANSIBLE_HOST_KEY_CHECKING=False ansible-playbook -i inventory.yml k3s-ansible/site.yml
+	cd k3s-ansible && ansible-playbook -i ../inventory.yml playbooks/site.yml
 
 # Tháo dỡ toàn bộ
 destroy:

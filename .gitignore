@@ -42,5 +42,5 @@ terraform.rc
 tfplan
 # Ansible and Kubernetes files
 inventory.yml
-kubeconfig
+**/kubeconfig
 k3sup

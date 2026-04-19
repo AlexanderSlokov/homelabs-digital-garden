@@ -29,10 +29,12 @@ resource "libvirt_volume" "node_volume" {
 
 # Inject Cloud-Init
 resource "libvirt_cloudinit_disk" "commoninit" {
-  name           = "commoninit.iso"
+  count          = var.node_count
+  name           = "commoninit-${count.index}.iso"
   user_data      = templatefile("${path.module}/cloud_init.cfg", {
     # Dùng pathexpand để Terraform hiểu dấu ~ nhé
-    ssh_key = file(pathexpand("~/.ssh/ed25519_suse_inanutshell.pub"))
+    ssh_key  = file(pathexpand("~/.ssh/ed25519_suse_inanutshell.pub"))
+    hostname = "k3s-node-${count.index}"
   })
   pool           = "default"
 }
@@ -49,8 +51,9 @@ resource "libvirt_domain" "k3s_nodes" {
     mode = "host-passthrough"
   }
 
-  cloudinit = libvirt_cloudinit_disk.commoninit.id
-  qemu_agent = true
+  cloudinit = libvirt_cloudinit_disk.commoninit[count.index].id
+  # Tắt qemu_agent để ép Terraform phải lấy IP IPv4 từ DHCP Lease Table của libvirt thay vì bị IPv6 link-local lừa
+  # qemu_agent = true
 
   network_interface {
     network_name   = "default"
