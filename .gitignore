@@ -44,3 +44,4 @@ tfplan
 inventory.yml
 **/kubeconfig
 k3sup
+*.env

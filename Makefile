@@ -1,4 +1,6 @@
-.PHONY: all cluster infra config destroy clean
+.PHONY: all cluster infra config destroy clean stop start reboot deploy-infra deploy-worldmonitor
+# Helm, kubectl, k9s are installed via homebrew
+export PATH := /home/linuxbrew/.linuxbrew/bin:$(PATH)
 
 all: cluster
 
@@ -26,9 +28,48 @@ brew_install:
 k9s:
 	KUBECONFIG=$(PWD)/kubeconfig k9s
 
-# Tháo dỡ toàn bộ
+# Tắt máy ảo nhẹ nhàng (ACPI shutdown — như bấm nút Power)
+stop:
+	@echo "=> Gracefully shutting down K3s VMs..."
+	@for i in 0 1 2; do \
+		echo "   Shutting down k3s-node-$$i..."; \
+		virsh shutdown k3s-node-$$i 2>/dev/null || true; \
+	done
+	@echo "=> Waiting for VMs to power off (max 60s)..."
+	@for i in 0 1 2; do \
+		timeout=60; \
+		while [ $$timeout -gt 0 ] && virsh domstate k3s-node-$$i 2>/dev/null | grep -q running; do \
+			sleep 2; timeout=$$((timeout - 2)); \
+		done; \
+		echo "   k3s-node-$$i: $$(virsh domstate k3s-node-$$i 2>/dev/null || echo 'gone')"; \
+	done
+	@echo "=> All VMs stopped."
+
+# Khởi động lại các máy ảo
+start:
+	@echo "=> Starting K3s VMs..."
+	@for i in 0 1 2; do \
+		echo "   Starting k3s-node-$$i..."; \
+		virsh start k3s-node-$$i 2>/dev/null || true; \
+	done
+	@echo "=> Waiting for VMs to boot and get IP..."
+	@sleep 10
+	@virsh net-dhcp-leases default 2>/dev/null || true
+	@echo "=> VMs started."
+
+# Khởi động lại (graceful reboot)
+reboot:
+	@echo "=> Rebooting K3s VMs..."
+	@for i in 0 1 2; do \
+		virsh reboot k3s-node-$$i 2>/dev/null || true; \
+	done
+	@echo "=> Reboot signal sent. VMs will come back shortly."
+
+# Tháo dỡ toàn bộ (graceful shutdown trước, destroy sau)
 destroy:
-	@echo "=> Wiping cluster..."
+	@echo "=> Gracefully shutting down before destroy..."
+	@$(MAKE) stop
+	@echo "=> Destroying all Terraform resources..."
 	terraform destroy -auto-approve
 	rm -f inventory.yml kubeconfig
 
@@ -44,9 +85,13 @@ deploy-infra:
 	kubectl apply -f workloads/infra/03-ingress-nginx.yaml
 
 # Dựng World Monitor
+# Đọc secrets từ file .env (AISSTREAM_API_KEY, v.v.) nằm trong repo này.
+# Tạo file .env từ .env.example: cp .env.example .env && vi .env
 deploy-worldmonitor:
+	@test -f .env || (echo "ERROR: .env file not found. Create one: cp .env.example .env" && exit 1)
 	@echo "=> Deploying World Monitor Stack via Helm..."
-	export KUBECONFIG=$$(pwd)/kubeconfig && \
+	set -a && . ./.env && set +a && \
+	export KUBECONFIG=$(PWD)/kubeconfig && \
 	helm upgrade --install worldmonitor workloads/worldmonitor/worldmonitor-app/deploy/helm/worldmonitor \
 		--namespace worldmonitor --create-namespace \
 		--set worldmonitor.image.repository=thanhzeus2016/worldmonitor \
@@ -58,4 +103,5 @@ deploy-worldmonitor:
 		--set ingress.enabled=true \
 		--set ingress.hosts[0].host=monitor.suse.local \
 		--set ingress.hosts[0].paths[0].path=/ \
-		--set ingress.hosts[0].paths[0].pathType=Prefix
+		--set ingress.hosts[0].paths[0].pathType=Prefix \
+		--set env.AISSTREAM_API_KEY=$${AISSTREAM_API_KEY}
