@@ -1,4 +1,4 @@
-.PHONY: all cluster infra config destroy clean stop start reboot deploy-infra deploy-worldmonitor seed-worldmonitor
+.PHONY: all cluster infra config destroy clean stop start reboot deploy-infra deploy-worldmonitor seed-worldmonitor deploy-metalLB deploy-ingress-nginx deploy-longhorn
 # Helm, kubectl, k9s are installed via homebrew
 export PATH := /home/linuxbrew/.linuxbrew/bin:$(PATH)
 
@@ -71,6 +71,9 @@ config:
 	cd k3s-ansible && ansible all -i ../inventory.yml -m wait_for_connection -a "timeout=300"
 	@echo "=> Waiting for cloud-init to finish its initial setup (zypper installations)..."
 	cd k3s-ansible && ansible all -i ../inventory.yml -m raw -a "cloud-init status --wait" -b
+	@echo "=> VM rebooting to load new Kernel. Waiting for connection..."
+	@sleep 20
+	cd k3s-ansible && ansible all -i ../inventory.yml -m wait_for_connection -a "timeout=300"
 	@echo "=> Configuring k3s using Ansible..."
 	cd k3s-ansible && ansible-playbook -i ../inventory.yml playbooks/site.yml
 
@@ -93,6 +96,22 @@ deploy-ingress-nginx:
 	@echo "=> Deploying NGINX Ingress..."
 	export KUBECONFIG=$(PWD)/kubeconfig && \
 	kubectl apply -f workloads/infra/03-ingress-nginx.yaml
+
+# Dựng Longhorn Storage
+deploy-longhorn:
+	@echo "=> Deploying Longhorn Distributed Block Storage..."
+	helm repo add longhorn https://charts.longhorn.io
+	helm repo update
+	export KUBECONFIG=$(PWD)/kubeconfig && \
+	helm upgrade --install longhorn longhorn/longhorn \
+		--namespace longhorn-system --create-namespace --wait \
+		--set persistence.defaultClass=true \
+		--set persistence.defaultClassReplicaCount=2
+	@echo "=> Configuring Basic Auth and Ingress for Longhorn UI..."
+	export KUBECONFIG=$(PWD)/kubeconfig && \
+	kubectl apply -f workloads/infra/04-longhorn-secret.yaml && \
+	kubectl apply -f workloads/infra/04-longhorn-ingress.yaml
+	@echo "=> Longhorn deployed! Map '192.168.122.240 longhorn.suse.local' in your /etc/hosts to access UI (admin/password)."
 
 # Dựng World Monitor
 # Đọc secrets từ file .env (AISSTREAM_API_KEY, v.v.) nằm trong repo này.

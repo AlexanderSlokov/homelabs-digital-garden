@@ -83,7 +83,7 @@ locals {
   # Lọc ra duy nhất địa chỉ IPv4 từ lùm xùm IPv4 & IPv6 hỗn hợp
   node_ipv4_list = [
     for dom in libvirt_domain.k3s_nodes :
-    [for ip in dom.network_interface[0].addresses : ip if can(regex("\\.", ip))][0]
+    try([for ip in dom.network_interface[0].addresses : ip if can(regex("\\.", ip))][0], "pending")
   ]
 }
 
