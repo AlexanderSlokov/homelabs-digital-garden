@@ -77,6 +77,23 @@ config:
 	@echo "=> Configuring k3s using Ansible..."
 	cd k3s-ansible && ansible-playbook -i ../inventory.yml playbooks/site.yml
 
+# Hotfix package for Longhorn via Ansible
+hotfix-nodes:
+	@echo "=> Installing required packages for Longhorn via Ansible..."
+	cd k3s-ansible && ansible all -i ../inventory.yml -b -m shell -a "\
+		zypper --non-interactive --gpg-auto-import-keys refresh && \
+		zypper --non-interactive in -y --force-resolution open-iscsi nfs-client cryptsetup device-mapper lvm2 tar && \
+		modprobe dm_crypt && \
+		systemctl enable --now iscsid"
+
+# Pre-flight check for Longhorn Storage
+check_longhorn:
+	@echo "=> Downloading Longhorn preflight checker..."
+	curl -sSfL -o /tmp/longhornctl https://github.com/longhorn/cli/releases/download/v1.7.2/longhornctl-linux-amd64
+	chmod +x /tmp/longhornctl
+	@echo "=> Running preflight checks..."
+	KUBECONFIG=$(PWD)/kubeconfig /tmp/longhornctl check preflight
+
 # Dựng hạ tầng ảo hóa qua Terraform rồi mới gọi Ansible cấu hình k3s
 cluster: infra config
 
