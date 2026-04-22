@@ -2,19 +2,11 @@ variable "node_count" {
   default = 3
 }
 
-# Tải OpenSUSE Leap 16.0 Cloud Image
-# resource "libvirt_volume" "opensuse_base" {
-#   name   = "opensuse-base.qcow2"
-#   pool   = "default"
-#   source = "https://download.opensuse.org/repositories/openSUSE:/Leap:/16.0:/Images/images/Leap-16.0-Minimal-VM.x86_64-Cloud.qcow2"
-#   format = "qcow2"
-# }
-
-# Tải OpenSUSE Leap 15.6 (Bản Ổn định nhất cho K3s)
+# Tải Ubuntu 24.04 LTS (Bản Ổn định nhất cho K3s)
 resource "libvirt_volume" "opensuse_base" {
-  name   = "opensuse-base-15.6-cloud.qcow2" # Đổi tên để Terraform tải image mới dùng Cloud Init
+  name   = "noble-server-cloudimg-amd64.img" # Đổi tên để Terraform tải image mới dùng Cloud Init
   pool   = "default"
-  source = "https://download.opensuse.org/distribution/leap/15.6/appliances/openSUSE-Leap-15.6-Minimal-VM.x86_64-Cloud.qcow2"
+  source = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
   format = "qcow2"
 }
 
@@ -52,8 +44,7 @@ resource "libvirt_domain" "k3s_nodes" {
   }
 
   cloudinit = libvirt_cloudinit_disk.commoninit[count.index].id
-  # Tắt qemu_agent để ép Terraform phải lấy IP IPv4 từ DHCP Lease Table của libvirt thay vì bị IPv6 link-local lừa
-  # qemu_agent = true
+  # Tắt qemu_agent để ép Terraform phải lấy IP IPv4 từ DHCP Lease Table
 
   network_interface {
     network_name   = "default"
