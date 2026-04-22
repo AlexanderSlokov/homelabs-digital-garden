@@ -160,4 +160,4 @@ seed-worldmonitor:
 	./scripts/run-seeders.sh
 	@echo "=> Seed complete. Reverting redis-rest service to ClusterIP..."
 	@KUBECONFIG=$(PWD)/kubeconfig kubectl patch svc worldmonitor-redis-rest -n worldmonitor --type='json' -p='[{"op": "replace", "path": "/spec/type", "value": "ClusterIP"}, {"op": "remove", "path": "/spec/ports/0/nodePort"}]' 2>/dev/null || true
-	@echo "=> Done! Reload http://monitor.suse.local to see data."
+	@echo "=> Done! Reload https://monitor.suse.local to see data."
