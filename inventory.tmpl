@@ -10,16 +10,16 @@ k3s_cluster:
       hosts: {}
   vars:
     ansible_port: 22
-    ansible_user: opensuse
-    ansible_ssh_private_key_file: "~/.ssh/ed25519_suse_inanutshell"
-    # Dùng version K3s ổn định, bạn có thể chỉnh version tại đây
+    ansible_user: ubuntu
+    ansible_ssh_private_key_file: "~/.ssh/ed25519_ubuntu_inanutshell"
+    # Use lates version K3s stable, you can change version at here
     k3s_version: "v1.35.3+k3s1"
     token: "${token}"
     api_endpoint: "{{ hostvars[groups['server'][0]]['ansible_host'] | default(groups['server'][0]) }}"
     extra_server_args: "--disable servicelb --disable traefik"
     user_kubectl: true
-    # Tự động fetch kubeconfig về máy host, 
-    # gộp luôn vào thư mục hiện tại để bạn xài k9s --kubeconfig ./kubeconfig
+    # Auto fetch kubeconfig to host, 
+    # so we can use k9s --kubeconfig ./kubeconfig
     kubeconfig: "../../kubeconfig"
-    # Cluster context cho k9s
+    # Cluster context for k9s
     cluster_context: "suse-in-a-nutshell"

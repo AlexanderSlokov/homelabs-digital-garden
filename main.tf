@@ -3,7 +3,7 @@ variable "node_count" {
 }
 
 # Tải Ubuntu 24.04 LTS (Bản Ổn định nhất cho K3s)
-resource "libvirt_volume" "opensuse_base" {
+resource "libvirt_volume" "ubuntu_base" {
   name   = "noble-server-cloudimg-amd64.img" # Đổi tên để Terraform tải image mới dùng Cloud Init
   pool   = "default"
   source = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
@@ -16,7 +16,7 @@ resource "libvirt_volume" "node_volume" {
   name           = "k3s-node-${count.index}.qcow2"
   pool           = "default"
   size           = 32212254720 # 30GB mỗi VM
-  base_volume_id = libvirt_volume.opensuse_base.id
+  base_volume_id = libvirt_volume.ubuntu_base.id
 }
 
 # Inject Cloud-Init
@@ -25,7 +25,7 @@ resource "libvirt_cloudinit_disk" "commoninit" {
   name           = "commoninit-${count.index}.iso"
   user_data      = templatefile("${path.module}/cloud_init.cfg", {
     # Dùng pathexpand để Terraform hiểu dấu ~ nhé
-    ssh_key  = file(pathexpand("~/.ssh/ed25519_suse_inanutshell.pub"))
+    ssh_key  = file(pathexpand("~/.ssh/ed25519_ubuntu_inanutshell.pub"))
     hostname = "k3s-node-${count.index}"
   })
   pool           = "default"
