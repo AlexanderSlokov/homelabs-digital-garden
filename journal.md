@@ -128,7 +128,7 @@ runcmd:
 Chạy lệnh này trong terminal của bạn. Tôi đặt tên file đúng như bạn yêu cầu luôn:
 
 ```Bash
-ssh-keygen -t ed25519 -f ~/.ssh/ed25519_suse_inanutshell -C "stella-suse-cluster"
+ssh-keygen -t ed25519 -f ~/.ssh/ed25519_ubuntu_inanutshell -C "stella-ubuntu-cluster"
 ```
 
 (Lúc nó hỏi passphrase, nếu lười quá thì cứ Enter 2 lần cho trống, nhưng làm SRE thì tôi khuyên nên đặt một cái cho nó "chuyên nghiệp" nhé).
